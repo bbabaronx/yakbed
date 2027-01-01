@@ -1177,10 +1177,10 @@ hbConn = RunService.Heartbeat:Connect(function()
     end
 end)
 
--- ================= ระบบเหวี่ยงเบ็ดรอบใหม่ (ตกต่อไว + Timeout กันค้าง) =================
+-- ================= ระบบเหวี่ยงเบ็ดรอบใหม่ (ตกได้ปึ้บ เหวี่ยงต่อทันที) =================
 task.spawn(function()
     local wasFighting, isWaitingBite = false, false
-    local maxWaitTime = 12
+    local maxWaitTime = 4.0 -- ลดจาก 12 เหลือ 4 วิ กันยืนค้างนาน
 
     while task.wait(0.05) do
         if getgenv().AndamanRunId ~= currentRunId or not ScreenGui.Parent then break end
@@ -1199,8 +1199,13 @@ task.spawn(function()
         if wasFighting then
             wasFighting, isRecasting = false, true
             setHold(false)
-            task.wait(getgenv().AndamanConfig.CastDelay or 0.2)
-            castForward()
+            task.wait(getgenv().AndamanConfig.CastDelay or 0.15)
+            -- ยิงซ้ำถี่ๆ 3 รอบ เพื่อทะลุดีเลย์ตอนเกมขึ้นป้ายปลา
+            for _ = 1, 3 do
+                if getFightUI() or not getgenv().AndamanConfig.AutoCast then break end
+                castForward()
+                task.wait(0.25)
+            end
             lastCastTime = tick()
             isRecasting, isWaitingBite = false, true
             continue
@@ -1212,19 +1217,6 @@ task.spawn(function()
             lastCastTime = tick()
             isWaitingBite = true
         end
-    end
-end)
-
--- ================= ระบบกัน AFK (Anti-AFK) =================
-local idleConn
-idleConn = player.Idled:Connect(function()
-    if getgenv().AndamanRunId ~= currentRunId or not ScreenGui.Parent then
-        idleConn:Disconnect()
-        return
-    end
-    if getgenv().AndamanConfig.AntiAFK then
-        VirtualUser:CaptureController()
-        VirtualUser:ClickButton2(Vector2.new(0, 0))
     end
 end)
 
