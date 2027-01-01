@@ -1,4 +1,4 @@
--- อยากเบ็ด - Prism 3D Dark UI/UX Edition (Dashboard + Fast Cast 3 รอบ + โลโก้ลอย P + รองรับไอคอน 3D)
+-- อยากเบ็ด - Prism 3D Dark Edition (ตัวเต็มล่าสุด: แก้หน้าต่างเลื่อนหนี + เมกาโลดอน + Fast Cast 3 รอบ + โลโก้ลอย P)
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local VirtualInputManager = game:GetService("VirtualInputManager")
@@ -17,8 +17,6 @@ local startTime = tick()
 
 -- ================= ตั้งค่าไอคอน 3D (ใส่ชื่อไฟล์ใน workspace/yakbed_icons/ หรือ rbxassetid:// ได้เลย) =================
 local IconAssets = {
-    -- ถ้ามีไฟล์ใน Potassium/workspace/yakbed_icons/ เช่น "fishing_pole.png" ให้สคริปต์โหลดผ่าน getcustomasset อัตโนมัติ
-    -- หรือเปลี่ยนเป็น "rbxassetid://เลขไอดี" ได้เลย
     overview   = { file = "studio-chart.png",   fallback = "📊" },
     fish       = { file = "fishing_pole.png",   fallback = "🎣" },
     minigame   = { file = "joystick.png",       fallback = "🕹️" },
@@ -232,7 +230,7 @@ local Themes = {
 local ThemeOrder = { "Prism", "Ice", "Sakura" }
 local Theme = Themes[getgenv().AndamanConfig.ThemeName] or Themes.Prism
 
--- ================= สร้างหน้าต่างหลัก (Prism 3D Dark Layout) =================
+-- ================= สร้างหน้าต่างหลัก (ปิด Draggable ทั้งกรอบ กันคลิกพลาดแล้วหน้าต่างเลื่อนหนี) =================
 local ScreenGui = Instance.new("ScreenGui")
 ScreenGui.Name = "AndamanHubUI"
 ScreenGui.ResetOnSpawn = false
@@ -248,7 +246,7 @@ MainFrame.BackgroundColor3 = Theme.Canvas
 MainFrame.BackgroundTransparency = getgenv().AndamanConfig.GlassTransparency / 100
 MainFrame.BorderSizePixel = 0
 MainFrame.Active = true
-MainFrame.Draggable = true
+MainFrame.Draggable = false -- ปิดลากทั้งกรอบ ให้ลากได้เฉพาะแถบด้านบนเท่านั้น
 Instance.new("UICorner", MainFrame).CornerRadius = UDim.new(0, 16)
 
 local uiScaleObj = Instance.new("UIScale", MainFrame)
@@ -272,7 +270,6 @@ Sidebar.BackgroundTransparency = 0.1
 Sidebar.BorderSizePixel = 0
 Instance.new("UICorner", Sidebar).CornerRadius = UDim.new(0, 16)
 
--- โลโก้ด้านบนของ Sidebar
 local BrandFrame = Instance.new("Frame", Sidebar)
 BrandFrame.Size = UDim2.new(1, -24, 0, 52)
 BrandFrame.Position = UDim2.new(0, 12, 0, 12)
@@ -308,7 +305,6 @@ BrandSub.TextSize = 10
 BrandSub.Font = Enum.Font.GothamBold
 BrandSub.TextXAlignment = Enum.TextXAlignment.Left
 
--- รายการปุ่มแท็บด้านซ้าย
 local TabList = Instance.new("ScrollingFrame", Sidebar)
 TabList.Size = UDim2.new(1, -16, 1, -165)
 TabList.Position = UDim2.new(0, 8, 0, 72)
@@ -318,7 +314,6 @@ TabList.AutomaticCanvasSize = Enum.AutomaticSize.Y
 local tlLayout = Instance.new("UIListLayout", TabList)
 tlLayout.Padding = UDim.new(0, 4)
 
--- กล่องโปรไฟล์ด้านล่าง Sidebar
 local ProfileBox = Instance.new("Frame", Sidebar)
 ProfileBox.Size = UDim2.new(1, -20, 0, 48)
 ProfileBox.Position = UDim2.new(0, 10, 1, -58)
@@ -357,11 +352,43 @@ UserSubLbl.TextSize = 10
 UserSubLbl.Font = Enum.Font.Gotham
 UserSubLbl.TextXAlignment = Enum.TextXAlignment.Left
 
--- แถบด้านบนของ Content (Top Header)
+-- แถบด้านบนของ Content (ใช้เป็นแถบจับลากหน้าต่างเท่านั้น)
 local TopHeader = Instance.new("Frame", MainFrame)
 TopHeader.Size = UDim2.new(1, -210, 0, 58)
 TopHeader.Position = UDim2.new(0, 202, 0, 6)
 TopHeader.BackgroundTransparency = 1
+TopHeader.Active = true
+
+-- ระบบลากหน้าต่างเฉพาะ TopHeader + ล็อกขอบไม่ให้หลุดนอกจอ
+local dragging, dragInput, dragStart, startPos
+TopHeader.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        dragging = true
+        dragStart = input.Position
+        startPos = MainFrame.Position
+        input.Changed:Connect(function()
+            if input.UserInputState == Enum.UserInputState.End then
+                dragging = false
+            end
+        end)
+    end
+end)
+
+TopHeader.InputChanged:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+        dragInput = input
+    end
+end)
+
+UserInputService.InputChanged:Connect(function(input)
+    if input == dragInput and dragging then
+        local delta = input.Position - dragStart
+        local vp = camera.ViewportSize
+        local newX = math.clamp(startPos.X.Offset + delta.X, -(vp.X / 2) + 60, (vp.X / 2) - 60)
+        local newY = math.clamp(startPos.Y.Offset + delta.Y, -(vp.Y / 2) + 20, (vp.Y / 2) - 60)
+        MainFrame.Position = UDim2.new(startPos.X.Scale, newX, startPos.Y.Scale, newY)
+    end
+end)
 
 local HeaderTitle = Instance.new("TextLabel", TopHeader)
 HeaderTitle.Size = UDim2.new(0, 320, 0, 24)
@@ -377,7 +404,7 @@ local HeaderSub = Instance.new("TextLabel", TopHeader)
 HeaderSub.Size = UDim2.new(0, 360, 0, 16)
 HeaderSub.Position = UDim2.new(0, 8, 0, 34)
 HeaderSub.BackgroundTransparency = 1
-HeaderSub.Text = "อยากเบ็ด Prism 3D • Auto Fishing Dashboard • กด " .. getgenv().AndamanConfig.ToggleKey.Name .. " เพื่อพับ"
+HeaderSub.Text = "อยากเบ็ด Prism 3D • ลากแถบบนเพื่อย้าย • กด " .. getgenv().AndamanConfig.ToggleKey.Name .. " เพื่อพับ"
 HeaderSub.TextColor3 = Theme.TextMuted
 HeaderSub.TextSize = 10
 HeaderSub.Font = Enum.Font.Gotham
@@ -432,7 +459,6 @@ Instance.new("UICorner", CloseBtn).CornerRadius = UDim.new(1, 0)
 local clSt = Instance.new("UIStroke", CloseBtn)
 clSt.Color = Theme.Border
 
--- พื้นที่เนื้อหา
 local ContentArea = Instance.new("Frame", MainFrame)
 ContentArea.Size = UDim2.new(1, -218, 1, -76)
 ContentArea.Position = UDim2.new(0, 208, 0, 66)
@@ -681,7 +707,6 @@ local CatchValLbl = createStatCard(0.0,  "ตกปลาได้แล้ว",
 local LiveStateLbl = createStatCard(0.34, "สถานะการทำงาน", "Idle", "โหมดเบื้องหลัง", "autocast")
 local TimerValLbl = createStatCard(0.68, "เวลาเปิดสคริปต์", "00:00", "นาที:วินาที", "clock")
 
--- กล่องหยุดฉุกเฉินใน Dashboard
 local QuickCard = addCard(DashTab, 72)
 makeIcon(QuickCard, "warning", UDim2.new(0, 30, 0, 30), UDim2.new(0, 14, 0.5, -15))
 local qTitle = Instance.new("TextLabel", QuickCard)
@@ -748,7 +773,7 @@ addButton(FishTab, "ขายปลาทั้งหมดทันที (ย�
     end
 end)
 
--- ================= 3. แท็บเดินทาง & เกาะ =================
+-- ================= 3. แท็บเดินทาง & เกาะ + เมกาโลดอน =================
 addStepper(SailTab, "ความเร็วขับเรืออัตโนมัติ", "SailSpeed", 20, 150, 10)
 addStepper(SailTab, "ระยะจอดห่างเกาะ (studs)", "SailStopDist", 30, 300, 10)
 
@@ -857,6 +882,74 @@ addButton(SailTab, "วาร์ปไปจุดที่เลือก", The
 end)
 addButton(SailTab, "หยุดขับเรือกลางทาง", Theme.Danger, function() getgenv().AndamanConfig.IsSailing = false end)
 
+-- ส่วนตรวจจับบอสเมกาโลดอน (Workspace.OceanBoss.Megalodon)
+local function getMegalodonPos()
+    local bossFolder = workspace:FindFirstChild("OceanBoss")
+    local meg = bossFolder and bossFolder:FindFirstChild("Megalodon")
+    if meg and meg:IsA("Model") then
+        return meg:GetPivot().Position, meg
+    end
+    return nil, nil
+end
+
+local megCard = addCard(SailTab, 40)
+local megStatusLbl = Instance.new("TextLabel", megCard)
+megStatusLbl.Size = UDim2.new(1, -20, 1, 0)
+megStatusLbl.Position = UDim2.new(0, 12, 0, 0)
+megStatusLbl.BackgroundTransparency = 1
+megStatusLbl.Text = "🦈 เมกาโลดอน: กำลังสแกน..."
+megStatusLbl.TextColor3 = Theme.TextMuted
+megStatusLbl.TextSize = 12
+megStatusLbl.Font = Enum.Font.GothamBold
+megStatusLbl.TextXAlignment = Enum.TextXAlignment.Left
+
+addButton(SailTab, "ขับเรือไปหาเมกาโลดอน (อัตโนมัติ)", Theme.AccentSubtle, function()
+    local pos = getMegalodonPos()
+    if not pos then
+        warn("🦈 ยังไม่พบเมกาโลดอนในเซิร์ฟเวอร์ตอนนี้")
+        return
+    end
+    getgenv().AndamanConfig.IsSailing = false
+    task.wait(0.1)
+    sailToPlace({ Name = "Megalodon", X = pos.X, Z = pos.Z })
+end)
+
+addButton(SailTab, "วาร์ปไปเหนือจุดเมกาโลดอน", Theme.SurfaceAlt, function()
+    local pos = getMegalodonPos()
+    if not pos then
+        warn("🦈 ยังไม่พบเมกาโลดอนในเซิร์ฟเวอร์ตอนนี้")
+        return
+    end
+    getgenv().AndamanConfig.IsSailing = false
+    if player.Character and player.Character:FindFirstChild("HumanoidRootPart") then
+        player.Character:PivotTo(CFrame.new(pos.X, 15, pos.Z))
+    end
+end)
+
+-- ลูปอัปเดตสถานะเมกาโลดอนเรียลไทม์
+task.spawn(function()
+    local wasSpawned = false
+    while task.wait(1) do
+        if getgenv().AndamanRunId ~= currentRunId or not ScreenGui.Parent then break end
+        local pos = getMegalodonPos()
+        if pos then
+            local char = player.Character
+            local root = char and char:FindFirstChild("HumanoidRootPart")
+            local dist = root and math.floor((Vector3.new(pos.X, root.Position.Y, pos.Z) - root.Position).Magnitude) or 0
+            megStatusLbl.Text = string.format("🦈 พบเมกาโลดอนแล้ว! ห่าง %d studs", dist)
+            megStatusLbl.TextColor3 = Theme.Success
+            if not wasSpawned then
+                wasSpawned = true
+                warn(string.format("🦈 เมกาโลดอนเกิดแล้ว! พิกัด: %.0f, %.0f, %.0f", pos.X, pos.Y, pos.Z))
+            end
+        else
+            wasSpawned = false
+            megStatusLbl.Text = "🦈 เมกาโลดอน: ยังไม่เกิด"
+            megStatusLbl.TextColor3 = Theme.TextMuted
+        end
+    end
+end)
+
 -- ================= 4-6. แท็บอื่นๆ =================
 addToggle(RubberTab, "กรีดยางอัตโนมัติ", "Auto Tap Rubber", "rubber", "AutoTapRubber")
 addToggle(RubberTab, "วนรอบต้นยางอัตโนมัติ", "Auto Tree Round", "rubber", "AutoTreeRound")
@@ -892,6 +985,9 @@ saveStatus.TextXAlignment = Enum.TextXAlignment.Left
 
 addButton(SetTab, "บันทึกการตั้งค่า (SAVE CONFIG)", Theme.AccentSubtle, function()
     saveStatus.Text = saveConfig() and "  ✓ บันทึกสำเร็จแล้ว (" .. CONFIG_FILE .. ")" or "  ✗ ไม่รองรับการเขียนไฟล์"
+end)
+addButton(SetTab, "รีเซ็ตตำแหน่งหน้าต่างกลับกลางจอ", Theme.SurfaceAlt, function()
+    MainFrame.Position = UDim2.new(0.5, -390, 0.5, -240)
 end)
 addButton(SetTab, "ทำลายสคริปต์ (DESTROY UI)", Theme.Danger, function()
     getgenv().AndamanRunId = nil
@@ -955,7 +1051,6 @@ UserInputService.InputBegan:Connect(function(input, gp)
     end
 end)
 
--- อัปเดตเวลาเซสชัน & อนิเมชันวงแหวน
 RunService.RenderStepped:Connect(function(dt)
     if getgenv().AndamanRunId ~= currentRunId or not ScreenGui.Parent then return end
     local elapsed = math.floor(tick() - startTime)
@@ -1099,72 +1194,4 @@ idleConn = player.Idled:Connect(function()
     end
 end)
 
--- ================= ระบบตรวจจับ & ขับเรือไปหาเมกาโลดอน (OceanBoss.Megalodon) =================
-local function getMegalodonPos()
-    local bossFolder = workspace:FindFirstChild("OceanBoss")
-    local meg = bossFolder and bossFolder:FindFirstChild("Megalodon")
-    if meg and meg:IsA("Model") then
-        return meg:GetPivot().Position, meg
-    end
-    return nil, nil
-end
-
--- เพิ่มปุ่มและสถานะในแท็บ "เดินทาง & เกาะ"
-local megCard = addCard(SailTab, 40)
-local megStatusLbl = Instance.new("TextLabel", megCard)
-megStatusLbl.Size = UDim2.new(1, -20, 1, 0)
-megStatusLbl.Position = UDim2.new(0, 12, 0, 0)
-megStatusLbl.BackgroundTransparency = 1
-megStatusLbl.Text = "🦈 เมกาโลดอน: กำลังสแกน..."
-megStatusLbl.TextColor3 = Theme.TextMuted
-megStatusLbl.TextSize = 12
-megStatusLbl.Font = Enum.Font.GothamBold
-megStatusLbl.TextXAlignment = Enum.TextXAlignment.Left
-
-addButton(SailTab, "ขับเรือไปหาเมกาโลดอน (อัตโนมัติ)", Theme.AccentSubtle, function()
-    local pos = getMegalodonPos()
-    if not pos then
-        warn("🦈 ยังไม่พบเมกาโลดอนในเซิร์ฟเวอร์ตอนนี้")
-        return
-    end
-    getgenv().AndamanConfig.IsSailing = false
-    task.wait(0.1)
-    sailToPlace({ Name = "Megalodon", X = pos.X, Z = pos.Z })
-end)
-
-addButton(SailTab, "วาร์ปไปเหนือจุดเมกาโลดอน", Theme.SurfaceAlt, function()
-    local pos = getMegalodonPos()
-    if not pos then
-        warn("🦈 ยังไม่พบเมกาโลดอนในเซิร์ฟเวอร์ตอนนี้")
-        return
-    end
-    getgenv().AndamanConfig.IsSailing = false
-    if player.Character and player.Character:FindFirstChild("HumanoidRootPart") then
-        player.Character:PivotTo(CFrame.new(pos.X, 15, pos.Z))
-    end
-end)
-
--- ลูปอัปเดตสถานะ + ระยะห่างแบบเรียลไทม์ (ทุก 1 วิ)
-task.spawn(function()
-    local wasSpawned = false
-    while task.wait(1) do
-        if getgenv().AndamanRunId ~= currentRunId or not ScreenGui.Parent then break end
-        local pos = getMegalodonPos()
-        if pos then
-            local char = player.Character
-            local root = char and char:FindFirstChild("HumanoidRootPart")
-            local dist = root and math.floor((Vector3.new(pos.X, root.Position.Y, pos.Z) - root.Position).Magnitude) or 0
-            megStatusLbl.Text = string.format("🦈 พบเมกาโลดอนแล้ว! ห่าง %d studs", dist)
-            megStatusLbl.TextColor3 = Theme.Success
-            if not wasSpawned then
-                wasSpawned = true
-                warn(string.format("🦈 เมกาโลดอนเกิดแล้ว! พิกัด: %.0f, %.0f, %.0f", pos.X, pos.Y, pos.Z))
-            end
-        else
-            wasSpawned = false
-            megStatusLbl.Text = "🦈 เมกาโลดอน: ยังไม่เกิด"
-            megStatusLbl.TextColor3 = Theme.TextMuted
-        end
-    end
-end)
-print("อยากเบ็ด Prism 3D Dark Edition Loaded Successfully!")
+print("อยากเบ็ด Prism 3D Dark (Final + No Drift + Megalodon) Loaded Successfully!")
