@@ -1,7 +1,6 @@
--- อยากเบ็ด - Prism 3D Dark Edition (ตัวเต็มล่าสุด: แก้หน้าต่างเลื่อนหนี + เมกาโลดอน + Fast Cast 3 รอบ + โลโก้ลอย P)
+-- อยากเบ็ด - Prism 3D Dark Edition (ตัวเต็มล่าสุด: VirtualUser ไม่แย่งเมาส์ + แก้หน้าต่างเลื่อนหนี + เมกาโลดอน + Fast Cast 3 รอบ + โลโก้ลอย P)
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
-local VirtualInputManager = game:GetService("VirtualInputManager")
 local UserInputService = game:GetService("UserInputService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local VirtualUser = game:GetService("VirtualUser")
@@ -246,7 +245,7 @@ MainFrame.BackgroundColor3 = Theme.Canvas
 MainFrame.BackgroundTransparency = getgenv().AndamanConfig.GlassTransparency / 100
 MainFrame.BorderSizePixel = 0
 MainFrame.Active = true
-MainFrame.Draggable = false -- ปิดลากทั้งกรอบ ให้ลากได้เฉพาะแถบด้านบนเท่านั้น
+MainFrame.Draggable = false
 Instance.new("UICorner", MainFrame).CornerRadius = UDim.new(0, 16)
 
 local uiScaleObj = Instance.new("UIScale", MainFrame)
@@ -359,7 +358,6 @@ TopHeader.Position = UDim2.new(0, 202, 0, 6)
 TopHeader.BackgroundTransparency = 1
 TopHeader.Active = true
 
--- ระบบลากหน้าต่างเฉพาะ TopHeader + ล็อกขอบไม่ให้หลุดนอกจอ
 local dragging, dragInput, dragStart, startPos
 TopHeader.InputBegan:Connect(function(input)
     if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
@@ -704,7 +702,7 @@ end
 
 local CatchCount = 0
 local CatchValLbl = createStatCard(0.0,  "ตกปลาได้แล้ว", "0", "รอบในเซสชันนี้", "trophy")
-local LiveStateLbl = createStatCard(0.34, "สถานะการทำงาน", "Idle", "โหมดเบื้องหลัง", "autocast")
+local LiveStateLbl = createStatCard(0.34, "สถานะการทำงาน", "Idle", "โหมด VirtualUser", "autocast")
 local TimerValLbl = createStatCard(0.68, "เวลาเปิดสคริปต์", "00:00", "นาที:วินาที", "clock")
 
 local QuickCard = addCard(DashTab, 72)
@@ -748,7 +746,7 @@ StopAllBtn.MouseButton1Click:Connect(function()
 end)
 
 -- ================= 2. แท็บการตกปลา =================
-addToggle(FishTab, "Auto Minigame", "เล่นมินิเกมตกปลาให้อัตโนมัติ คุมแถบตามปลา", "minigame", "AutoMinigame")
+addToggle(FishTab, "Auto Minigame", "เล่นมินิเกมตกปลาอัตโนมัติ (VirtualUser ไม่แย่งเมาส์)", "minigame", "AutoMinigame")
 addToggle(FishTab, "Auto Cast & Hook", "เหวี่ยงเบ็ด + ดักวัดเบ็ดเมื่อขึ้น '!' + ยิงซ้ำ 3 รอบ", "autocast", "AutoCast")
 addToggle(FishTab, "สลับทิศทางแถบ", "เปิดไว้กรณีแถบวิ่งสวนปลา (Reverse Direction)", "reverse", "ReverseDir")
 addStepper(FishTab, "หน่วงเวลาก่อนเหวี่ยงรอบใหม่ (วิ)", "CastDelay", 0.05, 10, 0.05)
@@ -926,7 +924,6 @@ addButton(SailTab, "วาร์ปไปเหนือจุดเมกาโ
     end
 end)
 
--- ลูปอัปเดตสถานะเมกาโลดอนเรียลไทม์
 task.spawn(function()
     local wasSpawned = false
     while task.wait(1) do
@@ -1061,24 +1058,30 @@ RunService.RenderStepped:Connect(function(dt)
     end
 end)
 
--- ================= ระบบตกปลา (Fast Cast ยิงซ้ำ 3 รอบทะลุดีเลย์) =================
-local function getClickPos()
-    local vp = camera.ViewportSize
-    return vp.X * 0.75, vp.Y * 0.5
-end
+-- ================= ระบบตกปลา (ใช้ VirtualUser ไม่แย่งเมาส์ + Fast Cast 3 รอบ) =================
 local isHolding = false
 local function setHold(state)
     if state == isHolding then return end
     isHolding = state
-    local x, y = getClickPos()
-    VirtualInputManager:SendMouseButtonEvent(x, y, 0, state, game, 1)
+    pcall(function()
+        VirtualUser:CaptureController()
+        if state then
+            VirtualUser:Button1Down(Vector2.new(0, 0), camera.CFrame)
+        else
+            VirtualUser:Button1Up(Vector2.new(0, 0), camera.CFrame)
+        end
+    end)
 end
+
 local function clickOnce()
-    local x, y = getClickPos()
-    VirtualInputManager:SendMouseButtonEvent(x, y, 0, true, game, 1)
-    task.wait(0.05)
-    VirtualInputManager:SendMouseButtonEvent(x, y, 0, false, game, 1)
+    pcall(function()
+        VirtualUser:CaptureController()
+        VirtualUser:Button1Down(Vector2.new(0, 0), camera.CFrame)
+        task.wait(0.05)
+        VirtualUser:Button1Up(Vector2.new(0, 0), camera.CFrame)
+    end)
 end
+
 local function castForward()
     local char = player.Character
     local root = char and char:FindFirstChild("HumanoidRootPart")
@@ -1088,6 +1091,7 @@ local function castForward()
         clickOnce()
     end
 end
+
 local function getFightUI()
     local of = playerGui:FindFirstChild("OceanFight")
     local f = of and of:FindFirstChild("Fight")
@@ -1194,4 +1198,4 @@ idleConn = player.Idled:Connect(function()
     end
 end)
 
-print("อยากเบ็ด Prism 3D Dark (Final + No Drift + Megalodon) Loaded Successfully!")
+print("อยากเบ็ด Prism 3D Dark (Final + VirtualUser + No Drift + Megalodon) Loaded Successfully!")
