@@ -1099,4 +1099,72 @@ idleConn = player.Idled:Connect(function()
     end
 end)
 
+-- ================= ระบบตรวจจับ & ขับเรือไปหาเมกาโลดอน (OceanBoss.Megalodon) =================
+local function getMegalodonPos()
+    local bossFolder = workspace:FindFirstChild("OceanBoss")
+    local meg = bossFolder and bossFolder:FindFirstChild("Megalodon")
+    if meg and meg:IsA("Model") then
+        return meg:GetPivot().Position, meg
+    end
+    return nil, nil
+end
+
+-- เพิ่มปุ่มและสถานะในแท็บ "เดินทาง & เกาะ"
+local megCard = addCard(SailTab, 40)
+local megStatusLbl = Instance.new("TextLabel", megCard)
+megStatusLbl.Size = UDim2.new(1, -20, 1, 0)
+megStatusLbl.Position = UDim2.new(0, 12, 0, 0)
+megStatusLbl.BackgroundTransparency = 1
+megStatusLbl.Text = "🦈 เมกาโลดอน: กำลังสแกน..."
+megStatusLbl.TextColor3 = Theme.TextMuted
+megStatusLbl.TextSize = 12
+megStatusLbl.Font = Enum.Font.GothamBold
+megStatusLbl.TextXAlignment = Enum.TextXAlignment.Left
+
+addButton(SailTab, "ขับเรือไปหาเมกาโลดอน (อัตโนมัติ)", Theme.AccentSubtle, function()
+    local pos = getMegalodonPos()
+    if not pos then
+        warn("🦈 ยังไม่พบเมกาโลดอนในเซิร์ฟเวอร์ตอนนี้")
+        return
+    end
+    getgenv().AndamanConfig.IsSailing = false
+    task.wait(0.1)
+    sailToPlace({ Name = "Megalodon", X = pos.X, Z = pos.Z })
+end)
+
+addButton(SailTab, "วาร์ปไปเหนือจุดเมกาโลดอน", Theme.SurfaceAlt, function()
+    local pos = getMegalodonPos()
+    if not pos then
+        warn("🦈 ยังไม่พบเมกาโลดอนในเซิร์ฟเวอร์ตอนนี้")
+        return
+    end
+    getgenv().AndamanConfig.IsSailing = false
+    if player.Character and player.Character:FindFirstChild("HumanoidRootPart") then
+        player.Character:PivotTo(CFrame.new(pos.X, 15, pos.Z))
+    end
+end)
+
+-- ลูปอัปเดตสถานะ + ระยะห่างแบบเรียลไทม์ (ทุก 1 วิ)
+task.spawn(function()
+    local wasSpawned = false
+    while task.wait(1) do
+        if getgenv().AndamanRunId ~= currentRunId or not ScreenGui.Parent then break end
+        local pos = getMegalodonPos()
+        if pos then
+            local char = player.Character
+            local root = char and char:FindFirstChild("HumanoidRootPart")
+            local dist = root and math.floor((Vector3.new(pos.X, root.Position.Y, pos.Z) - root.Position).Magnitude) or 0
+            megStatusLbl.Text = string.format("🦈 พบเมกาโลดอนแล้ว! ห่าง %d studs", dist)
+            megStatusLbl.TextColor3 = Theme.Success
+            if not wasSpawned then
+                wasSpawned = true
+                warn(string.format("🦈 เมกาโลดอนเกิดแล้ว! พิกัด: %.0f, %.0f, %.0f", pos.X, pos.Y, pos.Z))
+            end
+        else
+            wasSpawned = false
+            megStatusLbl.Text = "🦈 เมกาโลดอน: ยังไม่เกิด"
+            megStatusLbl.TextColor3 = Theme.TextMuted
+        end
+    end
+end)
 print("อยากเบ็ด Prism 3D Dark Edition Loaded Successfully!")
