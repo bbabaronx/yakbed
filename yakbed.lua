@@ -1,4 +1,4 @@
--- อยากเบ็ด - Prism 3D Dark Edition (ตัวเต็มล่าสุด: VirtualInputManager ยิงคลิกหลบเมนูขอบขวา + แก้หน้าต่างเลื่อนหนี + เมกาโลดอน + Fast Cast 3 รอบ + โลโก้ลอย P)
+-- อยากเบ็ด - Prism 3D Dark Edition (ตัวเต็มล่าสุด: Gradient Stroke + 9-Slice Glow + Dark Glassmorphism + VirtualInputManager ยิงคลิกหลบเมนูขอบขวา + แก้หน้าต่างเลื่อนหนี + เมกาโลดอน + Fast Cast 3 รอบ + โลโก้ลอย P)
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local VirtualInputManager = game:GetService("VirtualInputManager")
@@ -13,6 +13,7 @@ local playerGui = player:WaitForChild("PlayerGui")
 local camera = workspace.CurrentCamera
 
 local CONFIG_FILE = "YakBed_Config.json"
+local SHADOW_ASSET_ID = "rbxassetid://6015897843" -- เปลี่ยนเป็น Asset ID รูปเงา 9-Slice สีขาวของคุณได้
 local startTime = tick()
 
 -- ================= ตั้งค่าไอคอน 3D (ใส่ชื่อไฟล์ใน workspace/yakbed_icons/ หรือ rbxassetid:// ได้เลย) =================
@@ -55,6 +56,7 @@ local function makeIcon(parent, key, size, pos)
         img.BackgroundTransparency = 1
         img.Image = assetId
         img.ScaleType = Enum.ScaleType.Fit
+        img.ZIndex = parent.ZIndex + 1
         return img
     else
         local lbl = Instance.new("TextLabel", parent)
@@ -64,6 +66,7 @@ local function makeIcon(parent, key, size, pos)
         lbl.Text = info.fallback
         lbl.TextScaled = true
         lbl.Font = Enum.Font.GothamBold
+        lbl.ZIndex = parent.ZIndex + 1
         return lbl
     end
 end
@@ -230,6 +233,50 @@ local Themes = {
 local ThemeOrder = { "Prism", "Ice", "Sakura" }
 local Theme = Themes[getgenv().AndamanConfig.ThemeName] or Themes.Prism
 
+-- ================= Helper: เงา 9-Slice และขอบเรืองแสง UIGradient =================
+local function addShadowGlow(parent, color, transparency, expandPx)
+    if SHADOW_ASSET_ID == "" then return nil end
+    expandPx = expandPx or 24
+    local shadow = Instance.new("ImageLabel")
+    shadow.Name = "PrismShadow"
+    shadow.Image = SHADOW_ASSET_ID
+    shadow.ImageColor3 = color or Color3.fromRGB(0, 0, 0)
+    shadow.ImageTransparency = transparency or 0.65
+    shadow.BackgroundTransparency = 1
+    shadow.ScaleType = Enum.ScaleType.Slice
+    shadow.SliceCenter = Rect.new(49, 49, 450, 450)
+    shadow.AnchorPoint = Vector2.new(0.5, 0.5)
+    shadow.Position = UDim2.fromScale(0.5, 0.5)
+    shadow.Size = UDim2.new(1, expandPx, 1, expandPx)
+    shadow.ZIndex = math.max(0, parent.ZIndex - 1)
+    shadow.Active = false
+    shadow.Parent = parent
+    return shadow
+end
+
+local function applyGradientStroke(guiObj, topColor, midColor, bottomColor, thickness, rot)
+    local st = Instance.new("UIStroke")
+    st.Thickness = thickness or 1.2
+    st.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+    st.Color = Color3.new(1, 1, 1)
+    st.Parent = guiObj
+
+    local grad = Instance.new("UIGradient")
+    grad.Rotation = rot or 135
+    grad.Color = ColorSequence.new({
+        ColorSequenceKeypoint.new(0, topColor),
+        ColorSequenceKeypoint.new(0.5, midColor or Theme.Border),
+        ColorSequenceKeypoint.new(1, bottomColor or Theme.Border),
+    })
+    grad.Transparency = NumberSequence.new({
+        NumberSequenceKeypoint.new(0, 0.15),
+        NumberSequenceKeypoint.new(0.5, 0.65),
+        NumberSequenceKeypoint.new(1, 0.85),
+    })
+    grad.Parent = st
+    return st, grad
+end
+
 -- ================= สร้างหน้าต่างหลัก (ปิด Draggable ทั้งกรอบ กันคลิกพลาดแล้วหน้าต่างเลื่อนหนี) =================
 local ScreenGui = Instance.new("ScreenGui")
 ScreenGui.Name = "AndamanHubUI"
@@ -247,6 +294,7 @@ MainFrame.BackgroundTransparency = getgenv().AndamanConfig.GlassTransparency / 1
 MainFrame.BorderSizePixel = 0
 MainFrame.Active = true
 MainFrame.Draggable = false
+MainFrame.ZIndex = 2
 Instance.new("UICorner", MainFrame).CornerRadius = UDim.new(0, 16)
 
 local uiScaleObj = Instance.new("UIScale", MainFrame)
@@ -262,27 +310,30 @@ MainGrad.Color = ColorSequence.new({
     ColorSequenceKeypoint.new(1, Theme.AccentPink),
 })
 
+addShadowGlow(MainFrame, Theme.Accent, 0.72, 42)
+
 -- แถบด้านซ้าย (Sidebar)
 local Sidebar = Instance.new("Frame", MainFrame)
 Sidebar.Size = UDim2.new(0, 195, 1, 0)
 Sidebar.BackgroundColor3 = Theme.Surface
 Sidebar.BackgroundTransparency = 0.1
 Sidebar.BorderSizePixel = 0
+Sidebar.ZIndex = 2
 Instance.new("UICorner", Sidebar).CornerRadius = UDim.new(0, 16)
 
 local BrandFrame = Instance.new("Frame", Sidebar)
 BrandFrame.Size = UDim2.new(1, -24, 0, 52)
 BrandFrame.Position = UDim2.new(0, 12, 0, 12)
 BrandFrame.BackgroundTransparency = 1
+BrandFrame.ZIndex = 3
 
 local BrandIconBg = Instance.new("Frame", BrandFrame)
 BrandIconBg.Size = UDim2.new(0, 38, 0, 38)
 BrandIconBg.Position = UDim2.new(0, 0, 0.5, -19)
 BrandIconBg.BackgroundColor3 = Theme.AccentSubtle
+BrandIconBg.ZIndex = 3
 Instance.new("UICorner", BrandIconBg).CornerRadius = UDim.new(0, 10)
-local bStroke = Instance.new("UIStroke", BrandIconBg)
-bStroke.Color = Theme.Accent
-bStroke.Thickness = 1.2
+applyGradientStroke(BrandIconBg, Theme.Accent, Theme.BorderStrong, Theme.AccentPink, 1.2, 135)
 makeIcon(BrandIconBg, "fish", UDim2.new(0, 24, 0, 24), UDim2.new(0.5, -12, 0.5, -12))
 
 local BrandTitle = Instance.new("TextLabel", BrandFrame)
@@ -294,6 +345,7 @@ BrandTitle.TextColor3 = Theme.Text
 BrandTitle.TextSize = 16
 BrandTitle.Font = Enum.Font.GothamBlack
 BrandTitle.TextXAlignment = Enum.TextXAlignment.Left
+BrandTitle.ZIndex = 3
 
 local BrandSub = Instance.new("TextLabel", BrandFrame)
 BrandSub.Size = UDim2.new(1, -48, 0, 14)
@@ -304,6 +356,7 @@ BrandSub.TextColor3 = Theme.Accent
 BrandSub.TextSize = 10
 BrandSub.Font = Enum.Font.GothamBold
 BrandSub.TextXAlignment = Enum.TextXAlignment.Left
+BrandSub.ZIndex = 3
 
 local TabList = Instance.new("ScrollingFrame", Sidebar)
 TabList.Size = UDim2.new(1, -16, 1, -165)
@@ -311,6 +364,7 @@ TabList.Position = UDim2.new(0, 8, 0, 72)
 TabList.BackgroundTransparency = 1
 TabList.ScrollBarThickness = 2
 TabList.AutomaticCanvasSize = Enum.AutomaticSize.Y
+TabList.ZIndex = 3
 local tlLayout = Instance.new("UIListLayout", TabList)
 tlLayout.Padding = UDim.new(0, 4)
 
@@ -318,9 +372,10 @@ local ProfileBox = Instance.new("Frame", Sidebar)
 ProfileBox.Size = UDim2.new(1, -20, 0, 48)
 ProfileBox.Position = UDim2.new(0, 10, 1, -58)
 ProfileBox.BackgroundColor3 = Theme.Card
+ProfileBox.BackgroundTransparency = 0.18
+ProfileBox.ZIndex = 3
 Instance.new("UICorner", ProfileBox).CornerRadius = UDim.new(0, 10)
-local pStroke = Instance.new("UIStroke", ProfileBox)
-pStroke.Color = Theme.Border
+applyGradientStroke(ProfileBox, Theme.Accent, Theme.Border, Theme.Border, 1, 135)
 
 local AvatarDot = Instance.new("TextLabel", ProfileBox)
 AvatarDot.Size = UDim2.new(0, 30, 0, 30)
@@ -330,6 +385,7 @@ AvatarDot.Text = string.upper(string.sub(player.Name, 1, 1))
 AvatarDot.TextColor3 = Theme.Text
 AvatarDot.TextSize = 14
 AvatarDot.Font = Enum.Font.GothamBold
+AvatarDot.ZIndex = 4
 Instance.new("UICorner", AvatarDot).CornerRadius = UDim.new(0, 8)
 
 local UserNameLbl = Instance.new("TextLabel", ProfileBox)
@@ -341,6 +397,7 @@ UserNameLbl.TextColor3 = Theme.Text
 UserNameLbl.TextSize = 11
 UserNameLbl.Font = Enum.Font.GothamBold
 UserNameLbl.TextXAlignment = Enum.TextXAlignment.Left
+UserNameLbl.ZIndex = 4
 
 local UserSubLbl = Instance.new("TextLabel", ProfileBox)
 UserSubLbl.Size = UDim2.new(1, -48, 0, 14)
@@ -351,6 +408,7 @@ UserSubLbl.TextColor3 = Theme.TextMuted
 UserSubLbl.TextSize = 10
 UserSubLbl.Font = Enum.Font.Gotham
 UserSubLbl.TextXAlignment = Enum.TextXAlignment.Left
+UserSubLbl.ZIndex = 4
 
 -- แถบด้านบนของ Content (ใช้เป็นแถบจับลากหน้าต่างเท่านั้น)
 local TopHeader = Instance.new("Frame", MainFrame)
@@ -358,6 +416,7 @@ TopHeader.Size = UDim2.new(1, -210, 0, 58)
 TopHeader.Position = UDim2.new(0, 202, 0, 6)
 TopHeader.BackgroundTransparency = 1
 TopHeader.Active = true
+TopHeader.ZIndex = 3
 
 local dragging, dragInput, dragStart, startPos
 TopHeader.InputBegan:Connect(function(input)
@@ -398,6 +457,7 @@ HeaderTitle.TextColor3 = Theme.Text
 HeaderTitle.TextSize = 18
 HeaderTitle.Font = Enum.Font.GothamBold
 HeaderTitle.TextXAlignment = Enum.TextXAlignment.Left
+HeaderTitle.ZIndex = 3
 
 local HeaderSub = Instance.new("TextLabel", TopHeader)
 HeaderSub.Size = UDim2.new(0, 360, 0, 16)
@@ -408,11 +468,14 @@ HeaderSub.TextColor3 = Theme.TextMuted
 HeaderSub.TextSize = 10
 HeaderSub.Font = Enum.Font.Gotham
 HeaderSub.TextXAlignment = Enum.TextXAlignment.Left
+HeaderSub.ZIndex = 3
 
 local StatusPill = Instance.new("Frame", TopHeader)
 StatusPill.Size = UDim2.new(0, 118, 0, 28)
 StatusPill.Position = UDim2.new(1, -192, 0.5, -14)
 StatusPill.BackgroundColor3 = Theme.Card
+StatusPill.BackgroundTransparency = 0.18
+StatusPill.ZIndex = 3
 Instance.new("UICorner", StatusPill).CornerRadius = UDim.new(1, 0)
 local spStroke = Instance.new("UIStroke", StatusPill)
 spStroke.Color = Theme.Success
@@ -422,6 +485,7 @@ local StatusDot = Instance.new("Frame", StatusPill)
 StatusDot.Size = UDim2.new(0, 8, 0, 8)
 StatusDot.Position = UDim2.new(0, 12, 0.5, -4)
 StatusDot.BackgroundColor3 = Theme.Success
+StatusDot.ZIndex = 4
 Instance.new("UICorner", StatusDot).CornerRadius = UDim.new(1, 0)
 
 local StatusPillText = Instance.new("TextLabel", StatusPill)
@@ -433,15 +497,18 @@ StatusPillText.TextColor3 = Theme.Text
 StatusPillText.TextSize = 11
 StatusPillText.Font = Enum.Font.GothamBold
 StatusPillText.TextXAlignment = Enum.TextXAlignment.Left
+StatusPillText.ZIndex = 4
 
 local MinBtn = Instance.new("TextButton", TopHeader)
 MinBtn.Size = UDim2.new(0, 28, 0, 28)
 MinBtn.Position = UDim2.new(1, -66, 0.5, -14)
 MinBtn.BackgroundColor3 = Theme.Card
+MinBtn.BackgroundTransparency = 0.18
 MinBtn.Text = "−"
 MinBtn.TextColor3 = Theme.Text
 MinBtn.TextSize = 16
 MinBtn.Font = Enum.Font.GothamBold
+MinBtn.ZIndex = 3
 Instance.new("UICorner", MinBtn).CornerRadius = UDim.new(1, 0)
 local minSt = Instance.new("UIStroke", MinBtn)
 minSt.Color = Theme.Border
@@ -450,10 +517,12 @@ local CloseBtn = Instance.new("TextButton", TopHeader)
 CloseBtn.Size = UDim2.new(0, 28, 0, 28)
 CloseBtn.Position = UDim2.new(1, -32, 0.5, -14)
 CloseBtn.BackgroundColor3 = Theme.Card
+CloseBtn.BackgroundTransparency = 0.18
 CloseBtn.Text = "×"
 CloseBtn.TextColor3 = Theme.Text
 CloseBtn.TextSize = 16
 CloseBtn.Font = Enum.Font.GothamBold
+CloseBtn.ZIndex = 3
 Instance.new("UICorner", CloseBtn).CornerRadius = UDim.new(1, 0)
 local clSt = Instance.new("UIStroke", CloseBtn)
 clSt.Color = Theme.Border
@@ -462,6 +531,7 @@ local ContentArea = Instance.new("Frame", MainFrame)
 ContentArea.Size = UDim2.new(1, -218, 1, -76)
 ContentArea.Position = UDim2.new(0, 208, 0, 66)
 ContentArea.BackgroundTransparency = 1
+ContentArea.ZIndex = 2
 
 -- ================= ระบบสร้างแท็บ / การ์ด / สวิตช์ =================
 local Tabs, TabButtons = {}, {}
@@ -471,6 +541,7 @@ local function createTab(name, subName, iconKey)
     btn.BackgroundColor3 = Theme.AccentSubtle
     btn.BackgroundTransparency = 1
     btn.Text = ""
+    btn.ZIndex = 3
     Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 10)
 
     makeIcon(btn, iconKey, UDim2.new(0, 20, 0, 20), UDim2.new(0, 10, 0.5, -10))
@@ -484,6 +555,7 @@ local function createTab(name, subName, iconKey)
     lbl.TextSize = 12
     lbl.Font = Enum.Font.GothamBold
     lbl.TextXAlignment = Enum.TextXAlignment.Left
+    lbl.ZIndex = 4
 
     local page = Instance.new("ScrollingFrame", ContentArea)
     page.Size = UDim2.new(1, 0, 1, 0)
@@ -493,6 +565,7 @@ local function createTab(name, subName, iconKey)
     page.AutomaticCanvasSize = Enum.AutomaticSize.Y
     page.CanvasSize = UDim2.new(0, 0, 0, 0)
     page.Visible = false
+    page.ZIndex = 2
 
     local layout = Instance.new("UIListLayout", page)
     layout.Padding = UDim.new(0, 8)
@@ -513,14 +586,24 @@ local function createTab(name, subName, iconKey)
     return page, btn, lbl
 end
 
-local function addCard(parent, height)
+local function addCard(parent, height, accentColor)
     local card = Instance.new("Frame", parent)
     card.Size = UDim2.new(1, -6, 0, height)
     card.BackgroundColor3 = Theme.Card
+    card.BackgroundTransparency = 0.18
+    card.BorderSizePixel = 0
+    card.ZIndex = 2
     Instance.new("UICorner", card).CornerRadius = UDim.new(0, 12)
-    local st = Instance.new("UIStroke", card)
-    st.Color = Theme.Border
-    st.Thickness = 1
+
+    applyGradientStroke(
+        card,
+        accentColor or Theme.Accent,
+        Theme.Border,
+        Color3.fromHex("#1b2242"),
+        1.1,
+        135
+    )
+    addShadowGlow(card, accentColor or Color3.new(0, 0, 0), 0.82, 16)
     return card
 end
 
@@ -537,6 +620,7 @@ local function addToggle(page, title, desc, iconKey, configKey, callback)
     tLbl.TextSize = 13
     tLbl.Font = Enum.Font.GothamBold
     tLbl.TextXAlignment = Enum.TextXAlignment.Left
+    tLbl.ZIndex = 3
 
     local dLbl = Instance.new("TextLabel", row)
     dLbl.Size = UDim2.new(1, -110, 0, 14)
@@ -547,6 +631,7 @@ local function addToggle(page, title, desc, iconKey, configKey, callback)
     dLbl.TextSize = 10
     dLbl.Font = Enum.Font.Gotham
     dLbl.TextXAlignment = Enum.TextXAlignment.Left
+    dLbl.ZIndex = 3
 
     local state = getgenv().AndamanConfig[configKey] == true
     local btn = Instance.new("TextButton", row)
@@ -554,12 +639,14 @@ local function addToggle(page, title, desc, iconKey, configKey, callback)
     btn.Position = UDim2.new(1, -56, 0.5, -11)
     btn.BackgroundColor3 = state and Theme.Accent or Theme.SurfaceAlt
     btn.Text = ""
+    btn.ZIndex = 3
     Instance.new("UICorner", btn).CornerRadius = UDim.new(1, 0)
 
     local dot = Instance.new("Frame", btn)
     dot.Size = UDim2.new(0, 16, 0, 16)
     dot.Position = state and UDim2.new(1, -19, 0.5, -8) or UDim2.new(0, 3, 0.5, -8)
     dot.BackgroundColor3 = Theme.Text
+    dot.ZIndex = 4
     Instance.new("UICorner", dot).CornerRadius = UDim.new(1, 0)
 
     btn.MouseButton1Click:Connect(function()
@@ -576,14 +663,24 @@ local function addButton(page, text, color, callback)
     local btn = Instance.new("TextButton", page)
     btn.Size = UDim2.new(1, -6, 0, 36)
     btn.BackgroundColor3 = color or Theme.AccentSubtle
+    btn.BackgroundTransparency = 0.1
     btn.Text = text
     btn.TextColor3 = Theme.Text
     btn.TextSize = 12
     btn.Font = Enum.Font.GothamBold
+    btn.AutoButtonColor = true
+    btn.ZIndex = 2
     Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 10)
-    local st = Instance.new("UIStroke", btn)
-    st.Color = Theme.BorderStrong
-    st.Transparency = 0.3
+
+    local bgGrad = Instance.new("UIGradient", btn)
+    bgGrad.Rotation = 90
+    bgGrad.Color = ColorSequence.new({
+        ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
+        ColorSequenceKeypoint.new(1, Color3.fromRGB(185, 195, 220)),
+    })
+
+    applyGradientStroke(btn, Theme.Accent, Theme.BorderStrong, Theme.Border, 1.1, 120)
+
     btn.MouseButton1Click:Connect(function() if callback then callback() end end)
     return btn
 end
@@ -599,6 +696,7 @@ local function addStepper(page, text, configKey, minVal, maxVal, step, suffix, o
     lbl.TextSize = 12
     lbl.Font = Enum.Font.Gotham
     lbl.TextXAlignment = Enum.TextXAlignment.Left
+    lbl.ZIndex = 3
 
     local sfx = suffix or ""
     local valLbl = Instance.new("TextLabel", row)
@@ -609,6 +707,7 @@ local function addStepper(page, text, configKey, minVal, maxVal, step, suffix, o
     valLbl.TextColor3 = Theme.Accent
     valLbl.TextSize = 12
     valLbl.Font = Enum.Font.GothamBold
+    valLbl.ZIndex = 3
 
     local minus = Instance.new("TextButton", row)
     minus.Size = UDim2.new(0, 24, 0, 24)
@@ -617,6 +716,7 @@ local function addStepper(page, text, configKey, minVal, maxVal, step, suffix, o
     minus.Text = "-"
     minus.TextColor3 = Theme.Text
     minus.Font = Enum.Font.GothamBold
+    minus.ZIndex = 3
     Instance.new("UICorner", minus).CornerRadius = UDim.new(0, 6)
 
     local plus = Instance.new("TextButton", row)
@@ -626,6 +726,7 @@ local function addStepper(page, text, configKey, minVal, maxVal, step, suffix, o
     plus.Text = "+"
     plus.TextColor3 = Theme.Text
     plus.Font = Enum.Font.GothamBold
+    plus.ZIndex = 3
     Instance.new("UICorner", plus).CornerRadius = UDim.new(0, 6)
 
     local function update(delta)
@@ -657,15 +758,20 @@ DashLbl.TextColor3 = Theme.Text
 local StatRow = Instance.new("Frame", DashTab)
 StatRow.Size = UDim2.new(1, -6, 0, 92)
 StatRow.BackgroundTransparency = 1
+StatRow.ZIndex = 2
 
 local function createStatCard(posScale, title, initVal, unit, iconKey)
     local c = Instance.new("Frame", StatRow)
     c.Size = UDim2.new(0.32, 0, 1, 0)
     c.Position = UDim2.new(posScale, 0, 0, 0)
     c.BackgroundColor3 = Theme.Card
+    c.BackgroundTransparency = 0.18
+    c.BorderSizePixel = 0
+    c.ZIndex = 2
     Instance.new("UICorner", c).CornerRadius = UDim.new(0, 12)
-    local st = Instance.new("UIStroke", c)
-    st.Color = Theme.Border
+
+    applyGradientStroke(c, Theme.Accent, Theme.Border, Theme.Border, 1.15, 135)
+    addShadowGlow(c, Theme.Accent, 0.85, 18)
 
     local tl = Instance.new("TextLabel", c)
     tl.Size = UDim2.new(1, -56, 0, 16)
@@ -676,6 +782,7 @@ local function createStatCard(posScale, title, initVal, unit, iconKey)
     tl.TextSize = 11
     tl.Font = Enum.Font.GothamBold
     tl.TextXAlignment = Enum.TextXAlignment.Left
+    tl.ZIndex = 3
 
     local vl = Instance.new("TextLabel", c)
     vl.Size = UDim2.new(1, -56, 0, 32)
@@ -686,6 +793,7 @@ local function createStatCard(posScale, title, initVal, unit, iconKey)
     vl.TextSize = 24
     vl.Font = Enum.Font.GothamBlack
     vl.TextXAlignment = Enum.TextXAlignment.Left
+    vl.ZIndex = 3
 
     local ul = Instance.new("TextLabel", c)
     ul.Size = UDim2.new(1, -24, 0, 14)
@@ -696,6 +804,7 @@ local function createStatCard(posScale, title, initVal, unit, iconKey)
     ul.TextSize = 10
     ul.Font = Enum.Font.Gotham
     ul.TextXAlignment = Enum.TextXAlignment.Left
+    ul.ZIndex = 3
 
     makeIcon(c, iconKey, UDim2.new(0, 34, 0, 34), UDim2.new(1, -46, 0.5, -17))
     return vl
@@ -706,7 +815,7 @@ local CatchValLbl = createStatCard(0.0,  "ตกปลาได้แล้ว",
 local LiveStateLbl = createStatCard(0.34, "สถานะการทำงาน", "Idle", "คลิกหลบขอบขวา", "autocast")
 local TimerValLbl = createStatCard(0.68, "เวลาเปิดสคริปต์", "00:00", "นาที:วินาที", "clock")
 
-local QuickCard = addCard(DashTab, 72)
+local QuickCard = addCard(DashTab, 72, Theme.Danger)
 makeIcon(QuickCard, "warning", UDim2.new(0, 30, 0, 30), UDim2.new(0, 14, 0.5, -15))
 local qTitle = Instance.new("TextLabel", QuickCard)
 qTitle.Size = UDim2.new(0.55, 0, 0, 20)
@@ -717,6 +826,7 @@ qTitle.TextColor3 = Theme.Text
 qTitle.TextSize = 13
 qTitle.Font = Enum.Font.GothamBold
 qTitle.TextXAlignment = Enum.TextXAlignment.Left
+qTitle.ZIndex = 3
 
 local qSub = Instance.new("TextLabel", QuickCard)
 qSub.Size = UDim2.new(0.55, 0, 0, 16)
@@ -727,6 +837,7 @@ qSub.TextColor3 = Theme.TextMuted
 qSub.TextSize = 10
 qSub.Font = Enum.Font.Gotham
 qSub.TextXAlignment = Enum.TextXAlignment.Left
+qSub.ZIndex = 3
 
 local StopAllBtn = Instance.new("TextButton", QuickCard)
 StopAllBtn.Size = UDim2.new(0, 150, 0, 36)
@@ -736,6 +847,7 @@ StopAllBtn.Text = "■ หยุดฉุกเฉิน"
 StopAllBtn.TextColor3 = Theme.Text
 StopAllBtn.TextSize = 12
 StopAllBtn.Font = Enum.Font.GothamBold
+StopAllBtn.ZIndex = 3
 Instance.new("UICorner", StopAllBtn).CornerRadius = UDim.new(0, 10)
 StopAllBtn.MouseButton1Click:Connect(function()
     getgenv().AndamanConfig.AutoMinigame = false
@@ -798,12 +910,14 @@ dropBtn.TextColor3 = Theme.Text
 dropBtn.TextSize = 13
 dropBtn.Font = Enum.Font.GothamBold
 dropBtn.TextXAlignment = Enum.TextXAlignment.Left
+dropBtn.ZIndex = 3
 
 local dropList = Instance.new("Frame", SailTab)
 dropList.Size = UDim2.new(1, -6, 0, 0)
 dropList.BackgroundColor3 = Theme.SurfaceAlt
 dropList.ClipsDescendants = true
 dropList.Visible = false
+dropList.ZIndex = 4
 Instance.new("UICorner", dropList).CornerRadius = UDim.new(0, 10)
 Instance.new("UIListLayout", dropList).Padding = UDim.new(0, 2)
 
@@ -824,6 +938,7 @@ for _, p in ipairs(sailPlaces) do
     ib.TextSize = 12
     ib.Font = Enum.Font.Gotham
     ib.TextXAlignment = Enum.TextXAlignment.Left
+    ib.ZIndex = 5
     ib.MouseButton1Click:Connect(function() selectedPlace = p toggleDropdown(false) end)
 end
 
@@ -901,6 +1016,7 @@ megStatusLbl.TextColor3 = Theme.TextMuted
 megStatusLbl.TextSize = 12
 megStatusLbl.Font = Enum.Font.GothamBold
 megStatusLbl.TextXAlignment = Enum.TextXAlignment.Left
+megStatusLbl.ZIndex = 3
 
 addButton(SailTab, "ขับเรือไปหาเมกาโลดอน (อัตโนมัติ)", Theme.AccentSubtle, function()
     local pos = getMegalodonPos()
@@ -1002,7 +1118,9 @@ FloatBtn.Text = ""
 FloatBtn.Active = true
 FloatBtn.Draggable = true
 FloatBtn.Visible = false
+FloatBtn.ZIndex = 3
 Instance.new("UICorner", FloatBtn).CornerRadius = UDim.new(1, 0)
+addShadowGlow(FloatBtn, Theme.Accent, 0.65, 22)
 
 local FloatStroke = Instance.new("UIStroke", FloatBtn)
 FloatStroke.Thickness = 2.4
@@ -1017,10 +1135,12 @@ FloatGrad.Color = ColorSequence.new({
 local OrbitHolder = Instance.new("Frame", FloatBtn)
 OrbitHolder.Size = UDim2.new(1, 0, 1, 0)
 OrbitHolder.BackgroundTransparency = 1
+OrbitHolder.ZIndex = 4
 local GlowDot = Instance.new("Frame", OrbitHolder)
 GlowDot.Size = UDim2.new(0, 7, 0, 7)
 GlowDot.Position = UDim2.new(0.5, -3.5, 0, -3.5)
 GlowDot.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+GlowDot.ZIndex = 4
 Instance.new("UICorner", GlowDot).CornerRadius = UDim.new(1, 0)
 
 local LogoText = Instance.new("TextLabel", FloatBtn)
@@ -1030,6 +1150,7 @@ LogoText.Text = "P"
 LogoText.TextColor3 = Theme.Text
 LogoText.TextSize = 26
 LogoText.Font = Enum.Font.GothamBlack
+LogoText.ZIndex = 4
 
 local function setMenuVisible(show)
     MainFrame.Visible = show
@@ -1196,4 +1317,4 @@ idleConn = player.Idled:Connect(function()
     end
 end)
 
-print("อยากเบ็ด Prism 3D Dark (Final + Right-Edge Click + No Drift + Megalodon) Loaded Successfully!")
+print("อยากเบ็ด Prism 3D Dark (Final + Gradient Stroke + 9-Slice Glow + Right-Edge Click + No Drift + Megalodon) Loaded Successfully!")
