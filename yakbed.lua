@@ -1,6 +1,7 @@
--- อยากเบ็ด - Prism 3D Dark Edition (ตัวเต็มล่าสุด: VirtualUser ไม่แย่งเมาส์ + แก้หน้าต่างเลื่อนหนี + เมกาโลดอน + Fast Cast 3 รอบ + โลโก้ลอย P)
+-- อยากเบ็ด - Prism 3D Dark Edition (ตัวเต็มล่าสุด: VirtualInputManager ยิงคลิกหลบเมนูขอบขวา + แก้หน้าต่างเลื่อนหนี + เมกาโลดอน + Fast Cast 3 รอบ + โลโก้ลอย P)
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
+local VirtualInputManager = game:GetService("VirtualInputManager")
 local UserInputService = game:GetService("UserInputService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local VirtualUser = game:GetService("VirtualUser")
@@ -702,7 +703,7 @@ end
 
 local CatchCount = 0
 local CatchValLbl = createStatCard(0.0,  "ตกปลาได้แล้ว", "0", "รอบในเซสชันนี้", "trophy")
-local LiveStateLbl = createStatCard(0.34, "สถานะการทำงาน", "Idle", "โหมด VirtualUser", "autocast")
+local LiveStateLbl = createStatCard(0.34, "สถานะการทำงาน", "Idle", "คลิกหลบขอบขวา", "autocast")
 local TimerValLbl = createStatCard(0.68, "เวลาเปิดสคริปต์", "00:00", "นาที:วินาที", "clock")
 
 local QuickCard = addCard(DashTab, 72)
@@ -746,7 +747,7 @@ StopAllBtn.MouseButton1Click:Connect(function()
 end)
 
 -- ================= 2. แท็บการตกปลา =================
-addToggle(FishTab, "Auto Minigame", "เล่นมินิเกมตกปลาอัตโนมัติ (VirtualUser ไม่แย่งเมาส์)", "minigame", "AutoMinigame")
+addToggle(FishTab, "Auto Minigame", "เล่นมินิเกมตกปลาอัตโนมัติ (ยิงคลิกขอบขวาสุด)", "minigame", "AutoMinigame")
 addToggle(FishTab, "Auto Cast & Hook", "เหวี่ยงเบ็ด + ดักวัดเบ็ดเมื่อขึ้น '!' + ยิงซ้ำ 3 รอบ", "autocast", "AutoCast")
 addToggle(FishTab, "สลับทิศทางแถบ", "เปิดไว้กรณีแถบวิ่งสวนปลา (Reverse Direction)", "reverse", "ReverseDir")
 addStepper(FishTab, "หน่วงเวลาก่อนเหวี่ยงรอบใหม่ (วิ)", "CastDelay", 0.05, 10, 0.05)
@@ -1058,28 +1059,25 @@ RunService.RenderStepped:Connect(function(dt)
     end
 end)
 
--- ================= ระบบตกปลา (ใช้ VirtualUser ไม่แย่งเมาส์ + Fast Cast 3 รอบ) =================
+-- ================= ระบบตกปลา (VirtualInputManager ยิงคลิกหลบเมนูไปขอบขวาสุด + Fast Cast 3 รอบ) =================
+local function getClickPos()
+    local vp = camera.ViewportSize
+    return vp.X - 10, vp.Y * 0.5
+end
+
 local isHolding = false
 local function setHold(state)
     if state == isHolding then return end
     isHolding = state
-    pcall(function()
-        VirtualUser:CaptureController()
-        if state then
-            VirtualUser:Button1Down(Vector2.new(0, 0), camera.CFrame)
-        else
-            VirtualUser:Button1Up(Vector2.new(0, 0), camera.CFrame)
-        end
-    end)
+    local x, y = getClickPos()
+    VirtualInputManager:SendMouseButtonEvent(x, y, 0, state, game, 1)
 end
 
 local function clickOnce()
-    pcall(function()
-        VirtualUser:CaptureController()
-        VirtualUser:Button1Down(Vector2.new(0, 0), camera.CFrame)
-        task.wait(0.05)
-        VirtualUser:Button1Up(Vector2.new(0, 0), camera.CFrame)
-    end)
+    local x, y = getClickPos()
+    VirtualInputManager:SendMouseButtonEvent(x, y, 0, true, game, 1)
+    task.wait(0.05)
+    VirtualInputManager:SendMouseButtonEvent(x, y, 0, false, game, 1)
 end
 
 local function castForward()
@@ -1198,4 +1196,4 @@ idleConn = player.Idled:Connect(function()
     end
 end)
 
-print("อยากเบ็ด Prism 3D Dark (Final + VirtualUser + No Drift + Megalodon) Loaded Successfully!")
+print("อยากเบ็ด Prism 3D Dark (Final + Right-Edge Click + No Drift + Megalodon) Loaded Successfully!")
